@@ -25,22 +25,20 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top solid"><a class="logo" href="/">Soluni</a><nav aria-label="Main"><a href="/#glasses">Glasses</a><a href="/#phone">Phone apps</a><a href="/#work">Work with us</a><a href="/#studio">Studio</a></nav><a class="ko" href="https://ko.solunistudio.com/start/" hreflang="ko" lang="ko">KO</a><a class="cta" href="/start/">Start a project</a><details class="menu"><summary aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 9h14M2 13h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary><nav aria-label="Main, phone"><a href="/#glasses">Glasses</a><a href="/#phone">Phone apps</a><a href="/#work">Work with us</a><a href="/#studio">Studio</a><a href="/start/">Start a project</a><a class="ko" href="https://ko.solunistudio.com/start/" hreflang="ko" lang="ko">KO</a></nav></details></header>
-<main id="main" class="wrap doc start"><p class="lb">Start a project</p><h1>Tell us what the app should do.</h1>
-<p class="lead">Three short answers are enough. We reply from soluni@solve-for-x.net with a plan — what we would build first, how long it takes and what it costs.</p>
+<main id="main" class="wrap doc start"><p class="lb">Start a project</p><h1 id="sfh">Tell us what the app should do.</h1>
+<p class="lead" id="sflead">Three short answers are enough. We confirm your email, then reply from soluni@solve-for-x.net with a plan — what we would build first, how long it takes and what it costs.</p>
 <form class="sf" id="sf" novalidate>
-<label class="fl"><span>What should the app do?</span><textarea name="what" rows="5" required placeholder="e.g. Field staff check 20 items on glasses and the office sees the result."></textarea></label>
+<label class="fl"><span>What should the app do?</span><textarea name="what" rows="5" required maxlength="5000" placeholder="e.g. Field staff check 20 items on glasses and the office sees the result."></textarea></label>
 <fieldset class="fl"><legend>Where should it run?</legend><div class="chks"><label class="chk"><input type="checkbox" name="where" value="iPhone"><span>iPhone</span></label><label class="chk"><input type="checkbox" name="where" value="Android"><span>Android</span></label><label class="chk"><input type="checkbox" name="where" value="Meta Ray-Ban Display"><span>Meta Ray-Ban Display</span></label><label class="chk"><input type="checkbox" name="where" value="Web"><span>Web</span></label><label class="chk"><input type="checkbox" name="where" value="Not sure yet"><span>Not sure yet</span></label></div></fieldset>
-<label class="fl"><span>Timing or budget (optional)</span><input name="when" type="text" placeholder="e.g. a first version in 6 weeks"></label>
-<div class="two"><label class="fl"><span>Your name (optional)</span><input name="name" type="text" autocomplete="name"></label>
-<label class="fl"><span>Your email</span><input name="mail" type="email" autocomplete="email"></label></div>
-<p class="sf-h">Send it with</p>
-<div class="sf-btns"><button class="btn big" type="button" data-send="gmail">Gmail</button>
-<button class="btn big" type="button" data-send="outlook">Outlook</button>
-<button class="btn big ghost" type="button" data-send="app">My email app</button>
-<button class="btn big ghost" type="button" data-send="copy">Copy message</button></div>
+<label class="fl"><span>Timing or budget (optional)</span><input name="when" type="text" maxlength="300" placeholder="e.g. a first version in 6 weeks"></label>
+<div class="two"><label class="fl"><span>Your name (optional)</span><input name="name" type="text" maxlength="100" autocomplete="name"></label>
+<label class="fl"><span>Your email (we reply here)</span><input name="mail" type="email" required maxlength="254" autocomplete="email"></label></div>
+<label class="hp" aria-hidden="true">Leave empty<input name="hp" type="text" tabindex="-1" autocomplete="off"></label>
+<label class="cons"><input type="checkbox" name="consent"><span>I agree that Soluni stores my answers and email to reply to me, as described in the <a href="/privacy/">Privacy policy</a>.</span></label>
+<div class="sf-btns"><button class="btn big" type="submit" id="sfgo">Send inquiry</button></div>
 <p class="sf-msg" id="sfmsg" role="status" aria-live="polite"></p>
-<p class="fine">Nothing is sent from this page: the buttons open your own email with the message filled in. Email <a href="mailto:soluni@solve-for-x.net">soluni@solve-for-x.net</a> · <a href="/privacy/">Privacy policy</a></p>
-<script type="application/json" id="sfdata">{"to": "soluni@solve-for-x.net", "subject": "New project", "copied": "Copied. Paste it into an email to soluni@solve-for-x.net.", "need": "Write what the app should do first.", "k": ["What the app should do", "Where it should run", "Timing or budget", "Name", "Reply to"]}</script>
+<p class="sf-alt">Prefer your own email? Send the same message with <button type="button" class="ul" data-send="gmail">Gmail</button> · <button type="button" class="ul" data-send="outlook">Outlook</button> · <button type="button" class="ul" data-send="app">My email app</button> · <button type="button" class="ul" data-send="copy">Copy message</button></p>
+<script type="application/json" id="sfdata">{"to": "soluni@solve-for-x.net", "subject": "New project", "copied": "Copied. Paste it into an email to soluni@solve-for-x.net.", "need": "Write what the app should do first.", "api": "https://ops.solve-for-x.net/api/intake/software-harness", "source": "solunistudio", "locale": "en-US", "sending": "Sending…", "submit": "Send inquiry", "need_mail": "Enter the email address we should reply to.", "need_consent": "Please tick the box to agree.", "fail": "We couldn't send it just now. Try again in a minute, or send it from your own email below.", "done_h": "Check your inbox.", "done_p": "We sent a confirmation link to {m}. Open it so we can reply to that address. Reference: {id}.", "k": ["What the app should do", "Where it should run", "Timing or budget", "Name", "Reply to"]}</script>
 </form>
 <section class="sf-next"><h2>What happens next</h2><ol><li><b>1</b><div><h3>We reply within one business day</h3><p>With questions if something is unclear, or a first plan.</p></div></li><li><b>2</b><div><h3>A plan in writing</h3><p>What we build first, what we leave out, the time and the cost — before any work starts.</p></div></li><li><b>3</b><div><h3>We build and show you early</h3><p>You see the first working screens, then decide the next step.</p></div></li></ol></section>
 </main>

@@ -348,4 +348,12 @@ html:lang(ko) h2,html:lang(ko) .svc h1{letter-spacing:-.02em}
 .sf-next h3{font-size:16px}
 .sf-next li p{margin-top:6px;font-size:14px;color:var(--soft)}
 @media (max-width:700px){.two{grid-template-columns:1fr}.sf-next ol{grid-template-columns:1fr}.sf-btns .btn{flex:1 1 calc(50% - 10px);text-align:center;padding:15px 12px}}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cons{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--soft);cursor:pointer}
+.cons input{margin-top:4px;width:18px;height:18px;accent-color:var(--vio);flex:none}
+.cons a{color:var(--lav);text-decoration:underline}
+.sf-btns .btn:disabled{opacity:.6;cursor:wait}
+.sf-alt{font-size:14px;color:var(--mute)}
+.sf-alt .ul{background:none;border:0;padding:0;font:inherit;color:var(--lav);text-decoration:underline;cursor:pointer}
+.start .lead b{color:var(--ink)}
 
