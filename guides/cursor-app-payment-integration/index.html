@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cursor app payment integration: what your server must check | Soluni</title>
+<meta name="description" content="Add Stripe checkout to an app built with Cursor (now Grok Build): the server sets the price, Stripe confirms, you unlock once, then try to cheat it.">
+<link rel="canonical" href="https://solunistudio.com/guides/cursor-app-payment-integration/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Soluni">
+<meta property="og:title" content="Cursor app payment integration: what your server must check | Soluni">
+<meta property="og:description" content="Add Stripe checkout to an app built with Cursor (now Grok Build): the server sets the price, Stripe confirms, you unlock once, then try to cheat it.">
+<meta property="og:url" content="https://solunistudio.com/guides/cursor-app-payment-integration/">
+<meta property="og:image" content="https://solunistudio.com/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0A0F22">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "How do I add payments to an app I built with Cursor?", "description": "Add Stripe checkout to an app built with Cursor (now Grok Build): the server sets the price, Stripe confirms, you unlock once, then try to cheat it.", "url": "https://solunistudio.com/guides/cursor-app-payment-integration/", "inLanguage": "en", "dateModified": "2026-12-22", "author": {"@id": "https://solunistudio.com/#org"}, "publisher": {"@id": "https://solunistudio.com/#org"}}, {"@type": "Organization", "@id": "https://solunistudio.com/#org", "name": "Soluni", "legalName": "Soluni (Solve for X)", "url": "https://solunistudio.com/", "email": "soluni@solve-for-x.net", "address": {"@type": "PostalAddress", "addressCountry": "KR"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top solid"><a class="logo" href="/">Soluni</a><nav aria-label="Main"><a href="/#glasses">Glasses</a><a href="/#phone">Phone apps</a><a href="/#work">Work with us</a><a href="/#studio">Studio</a></nav><a class="cta" href="/start/">Start a project</a><details class="menu"><summary aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 9h14M2 13h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary><nav aria-label="Main, phone"><a href="/#glasses">Glasses</a><a href="/#phone">Phone apps</a><a href="/#work">Work with us</a><a href="/#studio">Studio</a><a href="/start/">Start a project</a></nav></details></header>
+<main id="main" class="wrap doc gd"><p class="lb"><a href="/guides/">Guides</a> · Payments</p><h1>How do I add payments to an app I built with Cursor?</h1><p class="lead">Send buyers to a checkout page hosted by a payment provider such as Stripe, and let your own server unlock the purchase only after Stripe says it was paid. Never unlock anything just because the “thank you” page opened: a buyer can lose the connection before it loads, and anyone can type its address.</p>
+<section><h2>1. Start in a sandbox and keep the keys out of the code</h2><p>Cursor was renamed Grok Build on November 30, 2026. The steps are the same under either name, because the tool writes code in your own project: the keys, the checkout and the unlock rule are yours to check. The examples use Stripe with JavaScript in a Next.js project. If yours looks different, give your AI tool this page and ask which file does each step.</p><p>Stripe’s sandbox keys start with <code>pk_test_</code> and <code>sk_test_</code>. A <code>pk_</code> key may appear in the browser. An <code>sk_</code> or <code>rk_</code> key may not: it belongs in your host’s secret settings. Run these two lines in the project folder. The first looks at the current files, the second at every earlier version.</p><figure class="code"><figcaption>Terminal</figcaption><pre tabindex="0"><code>git grep -nE '(sk|rk)_(test|live)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}'
+git log --all --oneline -G'(sk|rk)_(test|live)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}'</code></pre></figure><p>No output means nothing matched. If a key shows up, replace it in the Stripe Dashboard. Deleting the line is not enough, because the old version stays in the repository’s history.</p></section>
+<section><h2>2. Let the server choose the price</h2><p>The browser may say which product was picked. The server looks up the price and creates the Checkout Session. If the amount came from the browser, a buyer could change it.</p><figure class="code"><figcaption>app/api/checkout/route.js</figcaption><pre tabindex="0"><code>import Stripe from "stripe";
+import { getUser } from "@/lib/auth"; // your own sign-in check
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const SITE = process.env.SITE_URL;
+// product name -&gt; price ID from Stripe. The browser only sends the name.
+const PRICES = new Map([["pro", process.env.STRIPE_PRICE_PRO]]);
+
+export async function POST(req) {
+  const user = await getUser(req);
+  const { product } = await req.json();
+  const price = PRICES.get(product);
+  if (!user || !price) return new Response("Bad request", { status: 400 });
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    line_items: [{ price, quantity: 1 }],
+    client_reference_id: user.id, // who to unlock it for
+    success_url: `${SITE}/thanks?session_id={CHECKOUT_SESSION_ID}`,
+  });
+  return Response.json({ url: session.url });
+}</code></pre></figure></section>
+<section><h2>3. Unlock only when Stripe says it was paid</h2><p>Stripe calls an address on your server, a webhook, when a payment goes through. Check the signature first, so that nobody else can call it, then ask Stripe for the session and look at its payment status.</p><figure class="code"><figcaption>app/api/stripe/webhook/route.js</figcaption><pre tabindex="0"><code>import Stripe from "stripe";
+import { unlockOnce } from "@/lib/unlock"; // your own code, see below
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const PAID_EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded", // e.g. bank debits
+];
+
+export async function POST(req) {
+  // Keep the raw text. Parsing it first breaks the signature check.
+  const body = await req.text();
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      body,
+      req.headers.get("stripe-signature"),
+      process.env.STRIPE_WEBHOOK_SECRET,
+    );
+  } catch {
+    return new Response("Bad signature", { status: 400 });
+  }
+  if (PAID_EVENTS.includes(event.type)) {
+    const { id } = event.data.object;
+    const session = await stripe.checkout.sessions.retrieve(id);
+    if (session.payment_status !== "unpaid") await unlockOnce(session);
+  }
+  return new Response("ok");
+}</code></pre></figure><p>The same event can arrive twice, and events can arrive out of order. Let the database refuse the second one:</p><figure class="code"><figcaption>SQL</figcaption><pre tabindex="0"><code>create table fulfilled_checkouts (
+  session_id text primary key,
+  user_id    uuid not null,
+  created_at timestamptz not null default now()
+);
+-- on Supabase: RLS with no policies, so only your server can use it
+alter table fulfilled_checkouts enable row level security;
+
+-- unlockOnce runs this first. No row back = already unlocked, stop there.
+insert into fulfilled_checkouts (session_id, user_id)
+values ($1, $2)
+on conflict (session_id) do nothing
+returning session_id;</code></pre></figure><p>Do the insert and the unlock in one database transaction. Otherwise a crash between the two leaves a buyer who paid and is still locked out. The thank-you page may run the same steps with the session ID from its address, so buyers do not have to wait, as long as it also asks Stripe for the session.</p></section>
+<section><h2>4. Try to cheat your own app</h2><p>Start your app, then let the Stripe CLI (version 1.51.0 or later) forward sandbox events to it. The command prints the <code>whsec_</code> value to use while you test.</p><figure class="code"><figcaption>Terminal</figcaption><pre tabindex="0"><code>stripe listen --all-snapshot --forward-to localhost:3000/api/stripe/webhook</code></pre></figure><ul><li>Buy something with the test card 4242 4242 4242 4242, any future date and any three digits. It should unlock.</li><li>Open the thank-you page without paying. Nothing should unlock.</li><li>Send a fake event with the line below. The answer has to be 400.</li><li>Refund the test payment in the Stripe Dashboard. Stripe sends <code>charge.refunded</code>. The code above ignores it, so decide what your app should do and add that.</li></ul><figure class="code"><figcaption>Terminal</figcaption><pre tabindex="0"><code>curl -s -o /dev/null -w "%{http_code}\n" \
+  -X POST http://localhost:3000/api/stripe/webhook \
+  -H "Content-Type: application/json" \
+  -d '{"type":"checkout.session.completed"}'</code></pre></figure></section>
+<section><h2>5. Switch to live</h2><ul><li>Register the webhook again for your real address in live mode. Each endpoint has its own <code>whsec_</code> value, and the live one differs from the test one.</li><li>Set up the products and prices in live mode. The ones from your sandbox cannot be used there.</li><li>Put the live keys in your host’s secret settings, and replace any key that was saved somewhere else while you were building.</li><li>After the first live sale, open its event in the Stripe Dashboard and click Resend. The buyer should still have one purchase, not two.</li><li>Do not test live mode with your own card. Stripe’s terms rule that out. Use the sandbox for tests.</li></ul></section>
+<section><h2>What this page does not cover</h2><ul><li>Subscriptions. Renewals, failed payments and cancellations send their own events and need their own handling.</li><li>Tax, invoices, refund terms, and which countries and businesses Stripe accepts.</li><li>Other payment providers. The names and the code differ.</li><li><code>getUser</code> and the unlock itself. They depend on your app, and this page only shows the payment checks around them.</li></ul></section>
+<section class="gd-cta"><h2>Check the rest of your app</h2><p>The launch check asks 15 questions about payments, other users’ data and backups, and shows what to block first. It runs in your browser. Nothing is sent unless you ask for a report.</p><p class="lc-go"><a class="btn big" href="/launch-check/">Start the free self-check</a></p></section>
+<section><h2>Official docs we checked</h2><ul><li><a href="https://docs.stripe.com/checkout/fulfillment" rel="noopener">Fulfill orders — Stripe</a></li><li><a href="https://docs.stripe.com/webhooks" rel="noopener">Receive events in your webhook endpoint — Stripe</a></li><li><a href="https://docs.stripe.com/checkout/quickstart" rel="noopener">Checkout quickstart — Stripe</a></li><li><a href="https://docs.stripe.com/keys" rel="noopener">API keys — Stripe</a></li><li><a href="https://docs.stripe.com/keys-best-practices" rel="noopener">Managing secret API keys — Stripe</a></li><li><a href="https://docs.stripe.com/testing" rel="noopener">Testing — Stripe</a></li><li><a href="https://docs.stripe.com/refunds" rel="noopener">Refunds — Stripe</a></li><li><a href="https://docs.stripe.com/get-started/checklist/go-live" rel="noopener">Go-live checklist — Stripe</a></li><li><a href="https://grok.com/news/cursor-is-now-grok-build" rel="noopener">Cursor is now Grok Build — Grok</a></li></ul><p>Last checked against these pages on December 22, 2026.</p></section>
+<nav class="rel" aria-label="More guides"><span>More guides</span><a href="/guides/supabase-rls-policy-setup/">Supabase</a><a href="/guides/lovable-deploy-to-production/">Lovable</a></nav></main>
+<footer class="wrap foot"><div class="foot-row"><a class="logo" href="/">Soluni</a><nav aria-label="Services"><a href="/services/app-development/">App development</a><a href="/services/mvp/">MVP</a><a href="/services/app-store-launch/">Store launch</a><a href="/services/flutter/">Flutter</a><a href="/launch-check/">Launch check</a><a href="/cases/">Case studies</a><a href="/guides/">Guides</a></nav><a href="/privacy/">Privacy policy</a></div><p>Soluni (Solve for X) · Korea · <a href="mailto:soluni@solve-for-x.net">soluni@solve-for-x.net</a></p><p class="foot-biz">Sold by Soluni (Solve for X) · <span class="nb">Representative: Lee Ji Hoon</span> · Business registration number: <span class="nb">666-44-01176</span><br>Mail-order business registration: <span lang="ko" data-legal="mail-order">2026-광주서구-0003</span> (Seo-gu, Gwangju) · <span class="nb">Phone: +82 10-2208-3166</span><br>Address: <span lang="ko" data-legal="address">전남광주통합특별시 서구 상무화원로32번길 21-11, 2층 2호(치평동)</span> · <span class="nb">Hosting: GitHub, Inc. (GitHub Pages)</span><br><a href="/terms/">Terms</a> · <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=6664401176" target="_blank" rel="noopener noreferrer">Check our business registration (Korea Fair Trade Commission)</a></p><p>Photos marked staged are made with generative AI.</p><p>Meta, Meta Quest and Meta Ray-Ban Display are trademarks of Meta Platforms, Inc.; Ray-Ban is a trademark of Luxottica Group S.p.A.; App Store and iPhone are trademarks of Apple Inc.; Google Play, Android and Flutter are trademarks of Google LLC. Other product names are trademarks of their owners. Soluni is not affiliated with or endorsed by these companies.</p></footer>
+</body>
+</html>
