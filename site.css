@@ -218,7 +218,7 @@ a:hover .lens{transform:translateY(-4px);box-shadow:0 0 80px rgba(156,66,245,.65
 .nf a.btn{text-decoration:none;color:#fff}
 .tm{margin-top:48px;border-radius:32px;background:#0A0F22;border:1px solid rgba(199,162,255,.22);overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.35)}
 .tm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:32px;padding:36px 40px 0}
-.tm-head h3{margin-top:10px;max-width:760px;font-size:clamp(26px,3vw,44px);line-height:1.04;letter-spacing:-.035em}
+.tm-head h3{margin-top:10px;text-wrap:balance;max-width:760px;font-size:clamp(26px,3vw,44px);line-height:1.04;letter-spacing:-.035em}
 .tm-count{flex:none;max-width:360px;text-align:right;font-size:14px;color:var(--mute)}
 .tm-count b{display:block;color:var(--ink);font-size:15px;font-weight:600}
 .tm-scroll{position:relative;overflow:hidden}
