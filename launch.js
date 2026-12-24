@@ -94,7 +94,9 @@ form.addEventListener('submit',function(e){
     from:self.CameFrom&&self.CameFrom.get()});
   body.requestId=rid; body.startedAt=new Date(Date.now()-5000).toISOString(); body.formActiveMs=t0===null?undefined:Math.round(performance.now()-t0);
   body.timezone=(Intl.DateTimeFormat().resolvedOptions().timeZone||'');
-  fetch(D.api,{method:'POST',credentials:'omit',headers:{'Accept':'application/json','Content-Type':'application/json','Idempotency-Key':rid},body:JSON.stringify(body)})
+  /* no answer in 20 seconds: stop waiting and say so. The same id is sent again, so a second press is not a second inquiry */
+  var ctl=self.AbortController?new AbortController():null, wait=ctl&&setTimeout(function(){ctl.abort()},20000);
+  fetch(D.api,{method:'POST',signal:ctl?ctl.signal:undefined,credentials:'omit',headers:{'Accept':'application/json','Content-Type':'application/json','Idempotency-Key':rid},body:JSON.stringify(body)})
   .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
   .then(function(x){
     if(!x.ok||!x.j.success) throw new Error('fail');
@@ -102,7 +104,8 @@ form.addEventListener('submit',function(e){
     box.innerHTML='<h2 tabindex="-1" id="lcdone">'+E(D.f.done_h)+'</h2><p class="lead">'+E(D.f.done_p).replace('{m}','<b>'+E(x.j.maskedEmail||v('mail'))+'</b>').replace('{id}','<b>'+E(x.j.intakeId||'')+'</b>')+'</p>';
     box.scrollIntoView({block:'start'}); document.getElementById('lcdone').focus({preventScroll:true});
   })
-  .catch(function(){msg.textContent=D.f.fail; sub.disabled=false; sub.textContent=D.f.submit});
+  .catch(function(){msg.textContent=D.f.fail+' '; if(D.mail){var a=document.createElement('a'); a.href='mailto:'+D.mail; a.textContent=D.mail; msg.append(a)} sub.disabled=false; sub.textContent=D.f.submit})
+  .then(function(){clearTimeout(wait)});
 });
 sync();
 })();
