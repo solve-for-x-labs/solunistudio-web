@@ -1,3 +1,30 @@
+/* One request id per wording (WEB-138). Pressing send again with nothing changed keeps the id, so it stays one request.
+   Any change gets a new id: the intake server returns the first record for a known id and drops the new text.
+   The server also drops a new id for 15 minutes when email, problem, wanted result and current way are all the same,
+   so a change elsewhere (a name, a budget) adds a short line that makes the new request arrive.
+   Same rules as src/lib/intake-resend.ts; src/lib/intake-resend.test.mjs runs both. build.py puts this in front of start.js, try.js and launch.js. */
+(function(root){
+var SKIP={requestId:1,startedAt:1,formActiveMs:1,attribution:1,timezone:1}, MAX=5000;
+function uid(){return root.crypto&&root.crypto.randomUUID?root.crypto.randomUUID():'intake-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
+function clean(v){return String(v||'').trim()}
+root.Resend=function(note){
+  var last=null, id='', n=0, mark='', seen={};
+  return function(body){
+    var said=JSON.stringify(body,function(k,v){return SKIP[k]?undefined:typeof v==='string'?v.trim():v});
+    if(said!==last){
+      var core='='+JSON.stringify([clean(body.email).toLowerCase(),clean(body.problem),clean(body.desiredOutcome),clean(body.currentFlow)]);
+      last=said; id=uid(); n++; mark=seen[core]?'['+note+' '+n+']':''; seen[core]=1;
+    }
+    var out={}, k; for(k in body) out[k]=body[k];
+    out.requestId=id;
+    if(mark){
+      var at=['currentFlow','desiredOutcome','problem'].filter(function(f){return clean(body[f]).length+mark.length+1<=MAX})[0];
+      if(at) out[at]=(clean(body[at])+'\n'+mark).trim();
+    }
+    return out;
+  };
+};
+})(typeof self!=='undefined'?self:globalThis);
 /* Launch check self-check (owner 12-22, brandweb-12-22-5). Grading mirrors src/lib/launch-check.ts (Korean company site).
    Pure part first (self.LaunchCheck, tested by test_launch.mjs), page wiring after. */
 (function(root){
@@ -44,7 +71,7 @@ var el=document.getElementById('lcdata'); if(!el) return;
 var D=JSON.parse(el.textContent), LC=self.LaunchCheck, ans={}, PAY=D.q.filter(function(q){return q.na}).map(function(q){return q.id});
 var quiz=document.getElementById('lcq'), cnt=document.getElementById('lccount'), go=document.getElementById('lcgo'), miss=document.getElementById('lcmiss');
 var res=document.getElementById('lcres'), form=document.getElementById('lcf'), msg=document.getElementById('lcmsg'), sub=document.getElementById('lcsub');
-var t0=null, rid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('lc-'+Date.now()+'-'+Math.random().toString(36).slice(2)), last=null;
+var t0=null, resend=self.Resend(/^ko/.test(D.locale)?'\uACE0\uCCD0 \uB2E4\uC2DC \uBCF4\uB0B4\uC2E0 \uC2E0\uCCAD':'Edited and sent again'), last=null;
 function E(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function sync(){
   quiz.querySelectorAll('input[type=radio]').forEach(function(i){i.checked=ans[i.name]===i.value});
@@ -92,11 +119,11 @@ form.addEventListener('submit',function(e){
   msg.textContent=''; sub.disabled=true; sub.textContent=D.f.sending;
   var body=LC.payload(D,last,ans,{name:v('name'),email:v('mail'),url:v('url'),built:v('built'),note:v('note'),consent:true,start:true,hp:form.elements.hp.value,
     from:self.CameFrom&&self.CameFrom.get()});
-  body.requestId=rid; body.startedAt=new Date(Date.now()-5000).toISOString(); body.formActiveMs=t0===null?undefined:Math.round(performance.now()-t0);
-  body.timezone=(Intl.DateTimeFormat().resolvedOptions().timeZone||'');
-  /* no answer in 20 seconds: stop waiting and say so. The same id is sent again, so a second press is not a second inquiry */
+  body.startedAt=new Date(Date.now()-5000).toISOString(); body.formActiveMs=t0===null?undefined:Math.round(performance.now()-t0);
+  body.timezone=(Intl.DateTimeFormat().resolvedOptions().timeZone||''); body=resend(body);
+  /* no answer in 20 seconds: stop waiting and say so. Pressed again unchanged it is the same request; changed, it is a new one (resend.js) */
   var ctl=self.AbortController?new AbortController():null, wait=ctl&&setTimeout(function(){ctl.abort()},20000);
-  fetch(D.api,{method:'POST',signal:ctl?ctl.signal:undefined,credentials:'omit',headers:{'Accept':'application/json','Content-Type':'application/json','Idempotency-Key':rid},body:JSON.stringify(body)})
+  fetch(D.api,{method:'POST',signal:ctl?ctl.signal:undefined,credentials:'omit',headers:{'Accept':'application/json','Content-Type':'application/json','Idempotency-Key':body.requestId},body:JSON.stringify(body)})
   .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
   .then(function(x){
     if(!x.ok||!x.j.success) throw new Error('fail');
